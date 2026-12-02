@@ -1,0 +1,108 @@
+name: Desktop testers (Linux)
+
+# One persona per Linux runner: Xvfb + openbox + the Myne AppImage, driven by a
+# headless Claude Code agent. Results are encrypted with results_public.pem
+# before upload; decrypt locally with: bash scripts/collect.sh <run id>.
+
+on:
+  workflow_dispatch:
+    inputs:
+      personas:
+        description: "Desktop personas from desktop_personas.json (comma-separated, all = every one, none = skip)"
+        default: "lin-en-100"
+      model:
+        description: "Model: a provider model name with llm_base_url, or a Claude id"
+        default: "deepseek-v4.1-flash"
+      llm_base_url:
+        description: "Anthropic-compatible API (OpenCode Go, OpenRouter, DeepSeek...); key in LLM_API_KEY"
+        default: "https://opencode.ai/inference/go/anthropic"
+      brief:
+        description: Agent brief file
+        default: "briefs/myne-desktop.md"
+      app_url:
+        description: "Myne Linux AppImage to test"
+        default: "https://downloads.myne.md/nightly/2026-11-30/linux/appimage/Myne_0.19.0_amd64.AppImage"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.m.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Matrix
+        id: m
+        env:
+          PERSONAS: ${{ inputs.personas }}
+        run: python3 scripts/desktop/matrix.py >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.linux != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.linux) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+
+      - name: Install Xvfb, window manager and desktop test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            xvfb openbox xdotool scrot wmctrl imagemagick \
+            python3-pyatspi python3-pil at-spi2-core dbus-x11 locales xclip \
+            libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 \
+            fonts-dejavu fonts-noto-core >/dev/null
+          sudo locale-gen en_US.UTF-8 de_DE.UTF-8 tr_TR.UTF-8 ar_EG.UTF-8
+
+      - name: Download Myne
+        run: |
+          curl -fsSL "${{ inputs.app_url }}" -o "$RUNNER_TEMP/Myne.AppImage"
+          chmod +x "$RUNNER_TEMP/Myne.AppImage"
+          ls -lh "$RUNNER_TEMP/Myne.AppImage"
+
+      - name: Desktop agent
+        env:
+          PERSONA: ${{ matrix.persona }}
+          DEVICE: ${{ matrix.device }}
+          SCREEN: ${{ matrix.screen }}
+          SCALE: ${{ matrix.scale }}
+          LOCALE: ${{ matrix.locale }}
+          THEME: ${{ matrix.theme }}
+          KEYBOARD_ONLY: ${{ matrix.keyboard_only }}
+          BRIEF: ${{ inputs.brief }}
+          MODEL: ${{ inputs.model }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          APP_IMAGE: ${{ runner.temp }}/Myne.AppImage
+        run: dbus-run-session -- bash scripts/desktop/run_agent.sh
+
+      - name: Agent errors (failure)
+        if: failure()
+        run: |
+          for f in results/*/agent-errors.txt; do echo "== $f"; tail -40 "$f"; done
+          for f in results/*/app.log; do echo "== $f"; tail -60 "$f"; done
+
+      - name: Restore the workflow's own scripts
+        if: always()
+        run: git checkout -- scripts results_public.pem
+
+      - name: Encrypt results
+        if: always()
+        env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
+        run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: "results-${{ matrix.persona }}"
+          path: results.enc/
+          retention-days: 14

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "lin-en-100",
+    "platform": "linux",
+    "profile": "Software engineer, 31, Linux user, expects a desktop app to behave like one; notices focus, keyboard and window-resize problems.",
+    "goal": "Create a vault, write a few notes, use search and the folder tree, change the theme and text size once, lock and unlock; judge whether the desktop app feels finished.",
+    "locale": "en-US",
+    "device": {
+      "name": "Linux desktop, 1920x1080, 100%",
+      "screen": "1920x1080",
+      "scale": 1.0,
+      "theme": "dark",
+      "keyboard_only": false
+    }
+  },
+  {
+    "id": "lin-de-150",
+    "platform": "linux",
+    "profile": "German office worker, 52, uses 150% text scaling and reads every label; low tolerance for clipped German words.",
+    "goal": "Create a vault and three notes, create a folder, search for a note, change the theme and text size, lock and unlock; report clipped, overlapping or untranslated German labels.",
+    "locale": "de-DE",
+    "device": {
+      "name": "Linux desktop, 1920x1080, 150% text",
+      "screen": "1920x1080",
+      "scale": 1.5,
+      "theme": "light",
+      "keyboard_only": false
+    }
+  },
+  {
+    "id": "lin-tr-100",
+    "platform": "linux",
+    "profile": "Turkish student, 22, uses a 1366x768 laptop and writes Turkish notes with diacritics.",
+    "goal": "Create a vault and three Turkish notes, create a folder, search, open Settings; report layout problems on a small laptop screen and any untranslated strings.",
+    "locale": "tr-TR",
+    "device": {
+      "name": "Linux laptop, 1366x768, 100%",
+      "screen": "1366x768",
+      "scale": 1.0,
+      "theme": "dark",
+      "keyboard_only": false
+    }
+  },
+  {
+    "id": "lin-ar-rtl",
+    "platform": "linux",
+    "profile": "Arabic translator, 38, reads right-to-left and expects the whole interface to mirror, including lists, phrases and numbers.",
+    "goal": "Create a vault and three notes in Arabic, create a folder, search, open Settings; report RTL mirroring, mixed digits and bidi problems.",
+    "locale": "ar-EG",
+    "device": {
+      "name": "Linux desktop, 1920x1080, RTL",
+      "screen": "1920x1080",
+      "scale": 1.0,
+      "theme": "light",
+      "keyboard_only": false
+    }
+  },
+  {
+    "id": "lin-narrow",
+    "platform": "linux",
+    "profile": "User who keeps the app in a narrow 900x1000 window beside a terminal, not maximized.",
+    "goal": "Create a vault and notes in a 900x1000 window; open the sidebar, editor, folder tree and Settings; report overlapping panes, clipped controls or unreachable actions at this width.",
+    "locale": "en-US",
+    "device": {
+      "name": "Linux desktop, narrow 900x1000 window",
+      "screen": "900x1000",
+      "scale": 1.0,
+      "theme": "dark",
+      "keyboard_only": false
+    }
+  },
+  {
+    "id": "lin-keyboard",
+    "platform": "linux",
+    "profile": "Keyboard-only user, 45, cannot use a mouse; navigates with Tab, Shift+Tab, Enter, Escape and the arrow keys.",
+    "goal": "Create a vault, write a note, move a note into a folder, open Settings, change the theme and lock the vault using only the keyboard; report focus traps, missing focus rings and controls that need a mouse.",
+    "locale": "en-US",
+    "device": {
+      "name": "Linux desktop, keyboard only",
+      "screen": "1920x1080",
+      "scale": 1.0,
+      "theme": "light",
+      "keyboard_only": true
+    }
+  }
+]
