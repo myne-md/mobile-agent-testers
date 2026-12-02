@@ -15,6 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 PERSONAS = {p["id"]: p for p in json.loads((ROOT / "personas.json").read_text())}
+if (ROOT / "desktop_personas.json").exists():
+    PERSONAS.update({p["id"]: p for p in json.loads((ROOT / "desktop_personas.json").read_text())})
 
 SEV_ORDER = {"blocker": 0, "major": 1, "minor": 2, "cosmetic": 3}
 THEMES = [

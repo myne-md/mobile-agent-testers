@@ -98,7 +98,7 @@ fi
 ALLOWED="Bash(xdotool:*),Bash(python3 scripts/desktop/screen.py:*),Bash(python3 scripts/desktop/type.py:*),Bash(wmctrl:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF_DESKTOP.md),Read(briefs/**),Read(desktop_personas.json),Read(results/**),Write(./results/**),Edit(./results/**)"
 
 source scripts/llm_env.sh || exit 1
-claude -p "Read $BRIEF and desktop_personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=linux. $SETTINGS Report anything that does not fit this window (cut text, off-screen buttons, broken layout, focus traps)." \
+claude -p "Read $BRIEF and desktop_personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=linux. $SETTINGS Report anything that does not fit this window (cut text, off-screen buttons, broken layout, focus traps). Hard limit: by screenshot 70, stop and write report.md and findings.json even if the mission is incomplete." \
   --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 300 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$ALLOWED" \
   > results/agent-output.json 2> results/agent-errors.txt
 CODE=$?

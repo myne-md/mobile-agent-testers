@@ -45,5 +45,7 @@ scope. Native file dialogs are out of scope.
 - The app may auto-lock after a few minutes; unlock with the same password.
 - Budget: about 40 actions, then write the report. If a step blocks you after
   four different attempts, record it as a finding and move on.
+- **Hard limit: by screenshot 70, stop taking screenshots and write both report
+  files**, even if the mission is incomplete; say what remains in the report.
 - Final report: follow `AGENT_BRIEF_DESKTOP.md` exactly (`report.md` and
   `findings.json` under `results/<persona>/`).
