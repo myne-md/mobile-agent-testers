@@ -176,6 +176,9 @@ jobs:
           ARTIFACT: ${{ inputs.apk_path }}
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
         run: bash scripts/build/android.sh "$APP_DIR" "$FRAMEWORK"
+      - name: Build log (failure)
+        if: failure()
+        run: tail -200 results/build-android.log 2>/dev/null || true
       # Public: which source was built and the hash of the APK, nothing from inside it
       - name: What was built
         id: built
@@ -245,6 +248,9 @@ jobs:
           IOS_SCHEME: ${{ vars.IOS_SCHEME }}   # optional repo variable, for projects with several schemes
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
         run: bash scripts/build/ios.sh "$APP_DIR" "$FRAMEWORK"
+      - name: Build log (failure)
+        if: failure()
+        run: tail -200 results/build-ios.log 2>/dev/null || true
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: mkdir -p out && openssl enc -aes-256-cbc -pbkdf2 -salt -in app-ios.tgz -out out/app-ios.tgz.enc -pass env:ARTIFACT_PASSPHRASE
@@ -385,6 +391,9 @@ jobs:
         if: always() && inputs.replay_traces != ''
         uses: actions/upload-artifact@v4
         with: { name: "replays-${{ matrix.persona }}", path: "results/${{ matrix.persona }}/replays.json", if-no-files-found: ignore, retention-days: 90 }
+      - name: Agent errors (failure)
+        if: failure()
+        run: for f in results/*/agent-errors.txt; do echo "== $f"; tail -40 "$f"; done
       # The agent can Write (and the app's build code can write) to the workspace, and this step
       # runs a script by name afterwards: put the trusted scripts and the public key back first.
       - name: Restore the workflow's own scripts
