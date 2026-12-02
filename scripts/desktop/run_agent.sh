@@ -113,7 +113,7 @@ source scripts/llm_env.sh || exit 1
 
 # Stage 1 — explore. No report responsibility: the reviewer below owns it.
 claude -p "Read $BRIEF and desktop_personas.json, then do the mission on the app. PERSONA=$PERSONA PLATFORM=linux. $SETTINGS Take a screenshot after every action. Do NOT write report.md or findings.json; a separate reviewer will read your screenshots and actions.log. Stop by screenshot 70 even if the mission is incomplete. Report anything that does not fit this window (cut text, off-screen buttons, broken layout, focus traps) in a short note at results/$PERSONA/notes.md as you go." \
-  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 190 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$ALLOWED" \
+  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 190 --permission-mode acceptEdits --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$ALLOWED" \
   > results/agent-output.json 2> results/agent-errors.txt
 CODE=$?
 python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
@@ -124,8 +124,8 @@ sleep 1
 
 # Stage 2 — review the evidence and write the report. Same model, no app.
 REPORT_ALLOWED="Bash(ls:*),Read(AGENT_BRIEF_DESKTOP.md),Read(briefs/**),Read(desktop_personas.json),Read(results/**),Write(./results/**),Edit(./results/**)"
-claude -p "You are the reviewer for a desktop usability test. Read results/$PERSONA/actions.log, then look at the numbered screenshots results/$PERSONA/*.png in order (ls the directory first; if there are more than 60, read every screenshot that follows an action with a visible state change and say which numbers you skipped). Read AGENT_BRIEF_DESKTOP.md for the report format. Write results/$PERSONA/report.md and results/$PERSONA/findings.json now. For each issue give: the screenshot number(s), steps from actions.log, actual result, expected result, severity (blocker / major / minor / cosmetic). Do not invent an issue you cannot see in a screenshot. Do not launch or drive the app. PERSONA=$PERSONA. Finish within 40 turns." \
-  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 80 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$REPORT_ALLOWED" \
+claude -p "You are the reviewer for a desktop usability test. Read results/$PERSONA/actions.log, then look at the numbered screenshots results/$PERSONA/*.png in order (ls the directory first; if there are more than 60, read every screenshot that follows an action with a visible state change and say which numbers you skipped). Read AGENT_BRIEF_DESKTOP.md for the report format. The \\"elements\\" array in the NN.json files is empty by design (AT-SPI does not expose this WebKit window); the \\"ocr\\" array is the text list, so do not report the empty AT-SPI array as an app issue. Write results/$PERSONA/report.md and results/$PERSONA/findings.json now. For each issue give: the screenshot number(s), steps from actions.log, actual result, expected result, severity (blocker / major / minor / cosmetic). Do not invent an issue you cannot see in a screenshot; if notes.md and a screenshot disagree, trust the screenshot. Do not launch or drive the app. PERSONA=$PERSONA. Finish within 40 turns." \
+  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 100 --permission-mode acceptEdits --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$REPORT_ALLOWED" \
   > results/report-output.json 2> results/report-errors.txt
 RCODE=$?
 python3 scripts/agent_status.py results/report-output.json results/report-errors.txt "$PERSONA report" || true
