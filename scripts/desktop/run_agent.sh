@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# One Linux desktop persona inside an Xvfb display: start the display, the
-# window manager and the Myne AppImage, then hand the desktop to the agent.
-# Results go to results/ (encrypted later), never to the public log.
+# One Linux desktop persona inside an Xvfb display. Two stages, both on the
+# fixed model: an exploration agent drives the real AppImage and leaves a
+# screenshot + action log; a report agent then reads that evidence and writes
+# report.md / findings.json. The second stage exists because the explorer tends
+# to spend every turn driving the app and never writes the report.
 set -uo pipefail
 
 PERSONA=${PERSONA:?PERSONA missing}
@@ -19,6 +21,8 @@ ROOT=$(pwd)
 RESULTS="$ROOT/results"
 mkdir -p "$RESULTS/$PERSONA"
 LOG="$RESULTS/$PERSONA"
+: > "$LOG/actions.log"
+export DESKTOP_ACTION_LOG="$LOG/actions.log"
 
 export DISPLAY=:99
 export HOME="${RUNNER_TEMP:-/tmp}/myne-home-$PERSONA"
@@ -30,15 +34,27 @@ case "$LOCALE" in
   *-*) L=${LOCALE/-/_}; export LANG="$L.UTF-8" LC_ALL="$L.UTF-8" LANGUAGE="${LOCALE%%-*}" ;;
   *)   export LANG=C.UTF-8 LC_ALL=C.UTF-8 ;;
 esac
+case "$LOCALE" in
+  de-*) TESSERACT_LANG=deu ;;
+  tr-*) TESSERACT_LANG=tur ;;
+  ar-*) TESSERACT_LANG=ara ;;
+  *)    TESSERACT_LANG=eng ;;
+esac
+export TESSERACT_LANG
 
-# 150% text without changing the screen resolution: keep GDK_SCALE at 1 and
-# scale the font DPI; the app's own text-size setting is exercised by the brief.
 export GDK_SCALE=1
 if [ "$SCALE" != "1.0" ]; then export GDK_DPI_SCALE="$SCALE"; fi
 if [ "$THEME" = "dark" ]; then export GTK_THEME=Adwaita:dark; else export GTK_THEME=Adwaita; fi
 export GTK_BACKEND=x11 GDK_BACKEND=x11
 export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 LIBGL_ALWAYS_SOFTWARE=1
+export WEBKIT_FORCE_ACCESSIBILITY=1
 export GTK_MODULES="${GTK_MODULES:+$GTK_MODULES:}gail:atk-bridge" NO_AT_BRIDGE=0
+
+# The agent's xdotool calls go through a logging shim; the real binary must be
+# captured before the shim dir is prepended to PATH.
+REAL_XDOTOOL=$(command -v xdotool)
+export REAL_XDOTOOL
+export PATH="$ROOT/scripts/desktop/shim:$PATH"
 
 # 1. Display + window manager
 Xvfb :99 -screen 0 "${SCREEN}x24" -ac +extension GLX +render -noreset >"$LOG/xvfb.log" 2>&1 &
@@ -48,9 +64,8 @@ openbox >"$LOG/openbox.log" 2>&1 &
 WM_PID=$!
 sleep 1
 
-# 2. Myne. The flag is Myne's own device-local escape hatch; on Linux the
-# content-protection call is a no-op anyway, but passing it keeps macOS/Windows
-# builds testable with the same command.
+# 2. Myne with its own device-local screen-capture override; Linux has no
+# native protection anyway.
 if [ ! -x "$APP_IMAGE" ]; then
   echo "::error::AppImage not executable: $APP_IMAGE"
   exit 1
@@ -59,15 +74,13 @@ APPIMAGE_EXTRACT_AND_RUN=1 "$APP_IMAGE" --disable-screen-capture-protection >"$L
 APP_PID=$!
 
 WID=""
-for _ in $(seq 1 60); do
+for _ in $(seq 1 90); do
   WID=$(xdotool search --name "Myne" 2>/dev/null | head -1)
   [ -n "$WID" ] && break
   sleep 1
 done
 WMCTRL_ID=0
 if [ -z "$WID" ]; then
-  # Some AppImage builds only expose the window through wmctrl; take the first
-  # non-desktop window rather than failing on a title mismatch.
   WID=$(wmctrl -l 2>/dev/null | awk 'NF>=4 && $4 !~ /^(Openbox|xmessage)$/ {print $1; exit}')
   WMCTRL_ID=1
 fi
@@ -90,7 +103,6 @@ else
 fi
 sleep 3
 
-# 3. The agent
 SETTINGS="Device: ${DEVICE}; screen ${SCREEN}; text scale ${SCALE}; locale ${LOCALE}; theme ${THEME}."
 if [ "$KEYBOARD_ONLY" = "true" ]; then
   SETTINGS="$SETTINGS Keyboard only: do not use the mouse; use Tab, Shift+Tab, Enter, Escape and arrow keys."
@@ -98,12 +110,25 @@ fi
 ALLOWED="Bash(xdotool:*),Bash(python3 scripts/desktop/screen.py:*),Bash(python3 scripts/desktop/type.py:*),Bash(wmctrl:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF_DESKTOP.md),Read(briefs/**),Read(desktop_personas.json),Read(results/**),Write(./results/**),Edit(./results/**)"
 
 source scripts/llm_env.sh || exit 1
-claude -p "Read $BRIEF and desktop_personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=linux. $SETTINGS Report anything that does not fit this window (cut text, off-screen buttons, broken layout, focus traps). Hard limit: by screenshot 70, stop and write report.md and findings.json even if the mission is incomplete." \
-  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 300 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$ALLOWED" \
+
+# Stage 1 — explore. No report responsibility: the reviewer below owns it.
+claude -p "Read $BRIEF and desktop_personas.json, then do the mission on the app. PERSONA=$PERSONA PLATFORM=linux. $SETTINGS Take a screenshot after every action. Do NOT write report.md or findings.json; a separate reviewer will read your screenshots and actions.log. Stop by screenshot 70 even if the mission is incomplete. Report anything that does not fit this window (cut text, off-screen buttons, broken layout, focus traps) in a short note at results/$PERSONA/notes.md as you go." \
+  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 190 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$ALLOWED" \
   > results/agent-output.json 2> results/agent-errors.txt
 CODE=$?
 python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
 
+# The screenshots and actions.log are the evidence; the app is no longer needed.
 kill "$APP_PID" 2>/dev/null || true
+sleep 1
+
+# Stage 2 — review the evidence and write the report. Same model, no app.
+REPORT_ALLOWED="Bash(ls:*),Read(AGENT_BRIEF_DESKTOP.md),Read(briefs/**),Read(desktop_personas.json),Read(results/**),Write(./results/**),Edit(./results/**)"
+claude -p "You are the reviewer for a desktop usability test. Read results/$PERSONA/actions.log, then look at the numbered screenshots results/$PERSONA/*.png in order (ls the directory first; if there are more than 60, read every screenshot that follows an action with a visible state change and say which numbers you skipped). Read AGENT_BRIEF_DESKTOP.md for the report format. Write results/$PERSONA/report.md and results/$PERSONA/findings.json now. For each issue give: the screenshot number(s), steps from actions.log, actual result, expected result, severity (blocker / major / minor / cosmetic). Do not invent an issue you cannot see in a screenshot. Do not launch or drive the app. PERSONA=$PERSONA. Finish within 40 turns." \
+  --model "${MODEL:-deepseek-v4.1-flash}" --max-turns 80 --output-format json --tools "Bash,Read,Write,Edit" --allowedTools "$REPORT_ALLOWED" \
+  > results/report-output.json 2> results/report-errors.txt
+RCODE=$?
+python3 scripts/agent_status.py results/report-output.json results/report-errors.txt "$PERSONA report" || true
+
 kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
-echo "Desktop agent finished (exit $CODE), $(find "$RESULTS/$PERSONA" -type f | wc -l) files"
+echo "Desktop agent finished (explore $CODE, report $RCODE), $(find "$RESULTS/$PERSONA" -type f | wc -l) files, report=$(test -f "$LOG/report.md" && echo yes || echo no)"

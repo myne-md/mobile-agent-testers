@@ -59,13 +59,14 @@ jobs:
           sudo apt-get install -y -qq \
             xvfb openbox xdotool scrot wmctrl imagemagick \
             python3-pyatspi python3-pil at-spi2-core dbus-x11 locales xclip \
+            tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-tur tesseract-ocr-ara \
             libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 \
             fonts-dejavu fonts-noto-core >/dev/null
           sudo locale-gen en_US.UTF-8 de_DE.UTF-8 tr_TR.UTF-8 ar_EG.UTF-8
 
       - name: Download Myne
         run: |
-          curl -fL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors \
+          curl -fL --retry 5 --retry-delay 2 --retry-all-errors --max-time 600 \
             "${{ inputs.app_url }}" -o "$RUNNER_TEMP/Myne.AppImage"
           chmod +x "$RUNNER_TEMP/Myne.AppImage"
           ls -lh "$RUNNER_TEMP/Myne.AppImage"
@@ -94,7 +95,7 @@ jobs:
       - name: Agent errors (failure)
         if: failure()
         run: |
-          for f in results/*/agent-errors.txt; do [ -e "$f" ] || continue; echo "== $f"; tail -40 "$f"; done
+          for f in results/*/agent-errors.txt results/report-errors.txt; do [ -e "$f" ] || continue; echo "== $f"; tail -40 "$f"; done
           for f in results/*/app.log; do [ -e "$f" ] || continue; echo "== $f"; tail -60 "$f"; done
           true
 

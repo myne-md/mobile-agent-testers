@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Logs every agent xdotool action, then runs the real binary. The report pass
+# reads the log to know what the exploration agent did on each screen.
+LOG=${DESKTOP_ACTION_LOG:-/dev/null}
+if [ -n "$LOG" ] && [ "$LOG" != "/dev/null" ]; then
+  printf '%s\txdotool %s\n' "$(date +%H:%M:%S)" "$*" >> "$LOG"
+fi
+exec "${REAL_XDOTOOL:-/usr/bin/xdotool}" "$@"
