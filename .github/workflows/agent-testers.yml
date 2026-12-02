@@ -145,9 +145,21 @@ jobs:
           path: src
           persist-credentials: false
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 24 }
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.8.0, run_install: false }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
+        with: { distribution: temurin, java-version: "21" }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - name: Install Android NDK 29
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.13846066"
       - uses: gradle/actions/setup-gradle@v4   # Gradle cache between runs
         with: { cache-read-only: false }
       - uses: actions/cache@v4
@@ -206,9 +218,14 @@ jobs:
           path: src
           persist-credentials: false
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 24 }
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.8.0, run_install: false }
       - uses: actions/setup-java@v4   # Kotlin Multiplatform builds call Gradle from Xcode
-        with: { distribution: temurin, java-version: "17" }
+        with: { distribution: temurin, java-version: "21" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: xcodegen
+        run: brew install xcodegen
       - name: Latest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - uses: actions/cache@v4

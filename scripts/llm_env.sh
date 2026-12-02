@@ -24,6 +24,15 @@ if [ -n "${LLM_BASE_URL:-}" ]; then
   esac
   export ANTHROPIC_BASE_URL="${LLM_BASE_URL%/}" ANTHROPIC_AUTH_TOKEN="$LLM_API_KEY" ANTHROPIC_API_KEY=""
   unset CLAUDE_CODE_OAUTH_TOKEN
+  # OpenCode Go rejects any request without this routing/cache-affinity header
+  # (HTTP 400 MissingSessionID); Claude Code does not send it on its own. One
+  # stable id per agent process, so every turn of one conversation lands on the
+  # same backend.
+  case "$LLM_BASE_URL" in
+    *opencode.ai*)
+      export ANTHROPIC_CUSTOM_HEADERS="x-opencode-session: ses_$(openssl rand -hex 16)"
+      ;;
+  esac
   # Claude Code also sends small background requests (titles, summaries) to its
   # "haiku" slot: the provider only knows MODEL, so every slot uses it
   for v in ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL \
