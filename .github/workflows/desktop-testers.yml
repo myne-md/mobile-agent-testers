@@ -65,7 +65,8 @@ jobs:
 
       - name: Download Myne
         run: |
-          curl -fsSL "${{ inputs.app_url }}" -o "$RUNNER_TEMP/Myne.AppImage"
+          curl -fL --http1.1 --retry 5 --retry-delay 2 --retry-all-errors \
+            "${{ inputs.app_url }}" -o "$RUNNER_TEMP/Myne.AppImage"
           chmod +x "$RUNNER_TEMP/Myne.AppImage"
           ls -lh "$RUNNER_TEMP/Myne.AppImage"
 
@@ -93,8 +94,9 @@ jobs:
       - name: Agent errors (failure)
         if: failure()
         run: |
-          for f in results/*/agent-errors.txt; do echo "== $f"; tail -40 "$f"; done
-          for f in results/*/app.log; do echo "== $f"; tail -60 "$f"; done
+          for f in results/*/agent-errors.txt; do [ -e "$f" ] || continue; echo "== $f"; tail -40 "$f"; done
+          for f in results/*/app.log; do [ -e "$f" ] || continue; echo "== $f"; tail -60 "$f"; done
+          true
 
       - name: Restore the workflow's own scripts
         if: always()
